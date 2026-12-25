@@ -24,3 +24,7 @@ From inside a service folder:
     docker compose up --build
 
 Then open http://localhost:5000
+
+## CI/CD pipeline
+
+Every push to `main` triggers Jenkins through a GitHub webhook. The stages are defined in `Jenkinsfile`.
