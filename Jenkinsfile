@@ -211,10 +211,10 @@ pipeline {
             steps {
                 sh '''
                     set -e
-                    if ! helm status prometheus -n monitoring >/dev/null 2>&1; then
+                    if ! helm list -n monitoring --deployed -q | grep -qx prometheus; then
                         helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
                         helm repo update prometheus-community
-                        helm install prometheus prometheus-community/kube-prometheus-stack \
+                        helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
                             --version 96.9.1 -n monitoring --create-namespace \
                             -f monitoring/values.yaml --wait --timeout 10m
                     fi
@@ -244,7 +244,13 @@ pipeline {
                     docker exec minikube rm -rf /data/pdc-shop-db
 
                     echo "===== Removing Prometheus and Grafana ====="
-                    kubectl delete -f monitoring/service-monitor.yaml -f monitoring/access.yaml --ignore-not-found
+                    kubectl delete -f monitoring/service-monitor.yaml -f monitoring/access.yaml --ignore-not-found || true
+                    # The operator must release these two before it is removed, or the uninstall hangs
+                    managed="prometheuses.monitoring.coreos.com,alertmanagers.monitoring.coreos.com"
+                    kubectl -n monitoring delete "$managed" --all --timeout=120s || true
+                    for item in $(kubectl -n monitoring get "$managed" -o name 2>/dev/null); do
+                        kubectl -n monitoring patch "$item" --type merge -p '{"metadata":{"finalizers":null}}' || true
+                    done
                     if helm status prometheus -n monitoring >/dev/null 2>&1; then
                         helm uninstall prometheus -n monitoring --wait --timeout 5m
                     fi
