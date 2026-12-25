@@ -15,6 +15,8 @@ pipeline {
 
     environment {
         SERVICES = 'user-service product-service order-service frontend'
+        DOCKERHUB_USER = 'ummara11'
+        IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
     stages {
@@ -84,6 +86,27 @@ pipeline {
                 always {
                     junit 'reports/unit/*.xml'
                 }
+            }
+        }
+
+        // Each image gets the build number as its tag, plus "latest".
+        // Nothing is pushed unless all four images build successfully.
+        stage('Docker Image Creation') {
+            steps {
+                script {
+                    def images = []
+                    for (service in env.SERVICES.split(' ')) {
+                        echo "===== Building image for ${service} ====="
+                        images << docker.build("${env.DOCKERHUB_USER}/pdc-shop-${service}:${env.IMAGE_TAG}", "./${service}")
+                    }
+                    docker.withRegistry('https://index.docker.io/v1/', 'dockerhub') {
+                        for (image in images) {
+                            image.push()
+                            image.push('latest')
+                        }
+                    }
+                }
+                sh 'docker images | grep "$DOCKERHUB_USER/pdc-shop"'
             }
         }
     }
