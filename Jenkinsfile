@@ -13,6 +13,11 @@ pipeline {
         githubPush()
     }
 
+    parameters {
+        booleanParam(name: 'RUN_CLEANUP', defaultValue: false, description: 'Remove the shop, monitoring, containers and local images at the end')
+        string(name: 'CLEANUP_DELAY_MINUTES', defaultValue: '10', description: 'Minutes to wait before cleanup, so the application and dashboards can be checked')
+    }
+
     environment {
         SERVICES = 'user-service product-service order-service frontend'
         DOCKERHUB_USER = 'ummara11'
@@ -220,6 +225,45 @@ pipeline {
                         | kubectl apply -f -
                     kubectl -n monitoring rollout status deployment/prometheus-grafana --timeout=300s
                     python3 monitoring/check_targets.py
+                '''
+            }
+        }
+
+        // Runs only when RUN_CLEANUP is ticked, so normal builds keep the shop online.
+        stage('Cleanup') {
+            when {
+                expression { params.RUN_CLEANUP }
+            }
+            steps {
+                echo "Cleanup starts in ${params.CLEANUP_DELAY_MINUTES} minutes. Check the application and Grafana now."
+                sleep(time: params.CLEANUP_DELAY_MINUTES.toInteger(), unit: 'MINUTES')
+                sh '''
+                    set -e
+                    echo "===== Removing the application from Kubernetes ====="
+                    kubectl delete -f rendered/ --ignore-not-found --timeout=300s
+                    docker exec minikube rm -rf /data/pdc-shop-db
+
+                    echo "===== Removing Prometheus and Grafana ====="
+                    kubectl delete -f monitoring/service-monitor.yaml -f monitoring/access.yaml --ignore-not-found
+                    if helm status prometheus -n monitoring >/dev/null 2>&1; then
+                        helm uninstall prometheus -n monitoring --wait --timeout 5m
+                    fi
+                    kubectl delete namespace monitoring --ignore-not-found --timeout=300s
+                '''
+                sh '''
+                    echo "===== Removing application containers and images ====="
+                    docker ps -aq --filter label=com.docker.compose.project=pdc-functional | xargs -r docker rm -f
+                    docker ps -aq --filter name=shop-load | xargs -r docker rm -f
+                    docker images -q --filter "reference=$DOCKERHUB_USER/pdc-shop-*" | sort -u | xargs -r docker rmi -f
+                    docker exec minikube crictl images | awk '/pdc-shop-/ {print $3}' | sort -u \
+                        | xargs -r -n1 docker exec minikube crictl --timeout=120s rmi || true
+
+                    echo "===== What is left (should be empty) ====="
+                    kubectl get namespace pdc-shop monitoring --ignore-not-found
+                    kubectl get pv pdc-shop-db-pv --ignore-not-found
+                    docker ps -a --filter label=com.docker.compose.project=pdc-functional --format '{{.Names}}'
+                    docker images --filter "reference=$DOCKERHUB_USER/pdc-shop-*" --format '{{.Repository}}:{{.Tag}}'
+                    echo "Cleanup finished"
                 '''
             }
         }
