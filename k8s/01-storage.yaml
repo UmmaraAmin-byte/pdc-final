@@ -1,0 +1,24 @@
+# Database storage: the data survives when the database pod is replaced.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pdc-shop-db-pv
+  labels: { app: database }
+spec:
+  capacity: { storage: 1Gi }
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: manual
+  claimRef: { namespace: pdc-shop, name: pdc-shop-db-pvc }
+  hostPath: { path: /data/pdc-shop-db, type: DirectoryOrCreate }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pdc-shop-db-pvc
+  namespace: pdc-shop
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: manual
+  volumeName: pdc-shop-db-pv
+  resources: { requests: { storage: 1Gi } }

@@ -161,6 +161,45 @@ pipeline {
                 }
             }
         }
+
+        // Applies the YAML files with this build's images. After the first
+        // deployment, every run is a rolling update with no downtime.
+        stage('Kubernetes Deployment') {
+            steps {
+                sh '''
+                    set -e
+                    kubectl get nodes
+                    mkdir -p rendered
+                    for file in k8s/*.yaml; do
+                        sed "s/IMAGE_TAG/$IMAGE_TAG/g" "$file" > "rendered/$(basename "$file")"
+                    done
+                    kubectl apply -f rendered/
+                    kubectl -n pdc-shop rollout status deployment/database --timeout=300s
+                    for service in $SERVICES; do
+                        kubectl -n pdc-shop rollout status "deployment/$service" --timeout=300s
+                    done
+                '''
+                sh '''
+                    set -e
+                    echo "===== Deployed resources ====="
+                    kubectl -n pdc-shop get deployments,pods,services,hpa,pvc -o wide
+                    kubectl get pv pdc-shop-db-pv
+                    echo "===== Application check ====="
+                    node_ip=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+                    curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors "http://$node_ip:30080/health"
+                    for target in user-service:5001 product-service:5002 order-service:5003; do
+                        kubectl -n pdc-shop exec deployment/frontend -- python -c \
+                            "import requests; r = requests.get('http://$target/ready', timeout=10); r.raise_for_status(); print('$target', r.json())"
+                    done
+                '''
+            }
+            post {
+                failure {
+                    sh 'kubectl -n pdc-shop get pods -o wide || true'
+                    sh 'kubectl -n pdc-shop get events --sort-by=.lastTimestamp | tail -40 || true'
+                }
+            }
+        }
     }
 
     post {
