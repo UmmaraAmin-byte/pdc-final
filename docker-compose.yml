@@ -17,18 +17,21 @@ services:
 
   user-service:
     build: ./user-service
+    image: ${DOCKERHUB_USER:-ummara11}/pdc-shop-user-service:${IMAGE_TAG:-latest}
     environment: *db-env
     depends_on:
       database: { condition: service_healthy }
 
   product-service:
     build: ./product-service
+    image: ${DOCKERHUB_USER:-ummara11}/pdc-shop-product-service:${IMAGE_TAG:-latest}
     environment: *db-env
     depends_on:
       database: { condition: service_healthy }
 
   order-service:
     build: ./order-service
+    image: ${DOCKERHUB_USER:-ummara11}/pdc-shop-order-service:${IMAGE_TAG:-latest}
     environment:
       <<: *db-env
       USER_SERVICE_URL: http://user-service:5001
@@ -37,9 +40,10 @@ services:
 
   frontend:
     build: ./frontend
+    image: ${DOCKERHUB_USER:-ummara11}/pdc-shop-frontend:${IMAGE_TAG:-latest}
     environment:
       USER_SERVICE_URL: http://user-service:5001
       PRODUCT_SERVICE_URL: http://product-service:5002
       ORDER_SERVICE_URL: http://order-service:5003
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:${FRONTEND_PORT:-5000}:5000"]
     depends_on: [order-service]

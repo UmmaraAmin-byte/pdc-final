@@ -1,0 +1,5 @@
+# Adds a Chrome browser for the Selenium tests. Used together with docker-compose.yml.
+services:
+  selenium:
+    image: selenium/standalone-chrome:4
+    shm_size: 1gb

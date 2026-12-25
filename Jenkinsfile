@@ -109,6 +109,58 @@ pipeline {
                 sh 'docker images | grep "$DOCKERHUB_USER/pdc-shop"'
             }
         }
+
+        // Runs the new images with a real database and tests them in Chrome.
+        stage('Functional Testing') {
+            environment {
+                COMPOSE_PROJECT_NAME = 'pdc-functional'
+                COMPOSE_FILE = 'docker-compose.yml:docker-compose.test.yml'
+                FRONTEND_PORT = '0'
+                APP_URL = 'http://frontend:5000'
+                SELENIUM_URL = 'http://selenium:4444'
+                READY_URLS = 'http://user-service:5001/ready http://product-service:5002/ready http://order-service:5003/ready http://frontend:5000/health http://selenium:4444/status'
+                REPORT_DIR = '../reports/functional'
+            }
+            steps {
+                sh '''
+                    set -e
+                    mkdir -p reports/functional
+                    docker compose down -v --remove-orphans
+                    docker compose up -d --no-build
+                '''
+                script {
+                    docker.image('python:3.12-slim').inside('--network pdc-functional_default -e HOME=/tmp') {
+                        sh '''
+                            set -e
+                            python -m venv .venvs/functional
+                            .venvs/functional/bin/python -m pip install --quiet -r functional-tests/requirements.txt
+                            cd functional-tests
+                            ../.venvs/functional/bin/python -m pytest -v -p no:cacheprovider \
+                                -o junit_suite_name=functional \
+                                --junitxml=../reports/functional/results.xml
+                        '''
+                    }
+                }
+            }
+            post {
+                always {
+                    sh 'docker compose logs --no-color > reports/functional/containers.log 2>&1 || true'
+                    junit allowEmptyResults: true, testResults: 'reports/functional/results.xml'
+                    archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/functional/**'
+                    publishHTML(target: [
+                        allowMissing: true,
+                        alwaysLinkToLastBuild: true,
+                        keepAll: true,
+                        reportDir: 'reports/functional',
+                        reportFiles: 'index.html',
+                        reportName: 'Functional Test Report'
+                    ])
+                }
+                cleanup {
+                    sh 'docker compose down -v --remove-orphans || true'
+                }
+            }
+        }
     }
 
     post {
