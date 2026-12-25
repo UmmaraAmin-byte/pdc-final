@@ -7,3 +7,4 @@ venv/
 reports/
 .venvs/
 rendered/
+load-tests/results/
