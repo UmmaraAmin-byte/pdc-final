@@ -64,7 +64,7 @@ def add_user():
 
 @app.post("/products")
 def add_product():
-    return send(f"{PRODUCT_SERVICE_URL}/products", request.form.to_dict(), "Product added")
+    return send(f"{PRODUCT_SERVICE_URL}/products", request.form.to_dict(), "Product saved")
 
 
 @app.post("/orders")
