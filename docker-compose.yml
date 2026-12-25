@@ -1,0 +1,45 @@
+# Runs the whole application on one machine for local and functional testing.
+# The password below is for testing only.
+x-db-env: &db-env
+  DATABASE_URL: postgresql://shop:shop-test@database:5432/shop
+
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop-test
+      POSTGRES_DB: shop
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop"]
+      interval: 3s
+      retries: 20
+
+  user-service:
+    build: ./user-service
+    environment: *db-env
+    depends_on:
+      database: { condition: service_healthy }
+
+  product-service:
+    build: ./product-service
+    environment: *db-env
+    depends_on:
+      database: { condition: service_healthy }
+
+  order-service:
+    build: ./order-service
+    environment:
+      <<: *db-env
+      USER_SERVICE_URL: http://user-service:5001
+      PRODUCT_SERVICE_URL: http://product-service:5002
+    depends_on: [user-service, product-service]
+
+  frontend:
+    build: ./frontend
+    environment:
+      USER_SERVICE_URL: http://user-service:5001
+      PRODUCT_SERVICE_URL: http://product-service:5002
+      ORDER_SERVICE_URL: http://order-service:5003
+    ports: ["5000:5000"]
+    depends_on: [order-service]

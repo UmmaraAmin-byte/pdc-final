@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDC Shop</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f3f5f4; color: #1d2b26; }
+    header { background: #17493b; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 22px; margin: 0; }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    section { background: #fff; border: 1px solid #d5ddd9; border-radius: 8px; padding: 16px; }
+    h2 { font-size: 17px; margin: 0 0 12px; }
+    label { display: block; font-size: 14px; margin-bottom: 8px; }
+    input, select { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font: inherit; border: 1px solid #a9b7b1; border-radius: 4px; }
+    button { background: #17493b; color: #fff; border: 0; border-radius: 4px; padding: 9px 14px; font: inherit; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #e3e9e6; overflow-wrap: anywhere; }
+    .notice { max-width: 1048px; margin: 16px auto 0; padding: 12px 16px; border-radius: 6px; }
+    #message { background: #d9f0e3; }
+    #error { background: #f9dcd8; }
+  </style>
+</head>
+<body>
+<header><h1>PDC Shop</h1><span id="version">Version {{ version }}</span></header>
+{% if message %}<div class="notice" id="message">{{ message }}</div>{% endif %}
+{% if error %}<div class="notice" id="error">{{ error }}</div>{% endif %}
+<main>
+  <section>
+    <h2>Users</h2>
+    <form action="/users" method="post" id="user-form">
+      <label>Name <input name="name" id="user-name" required></label>
+      <label>Email <input name="email" id="user-email" type="email" required></label>
+      <button id="add-user">Register user</button>
+    </form>
+    <table id="users-table"><tr><th>ID</th><th>Name</th><th>Email</th></tr>
+      {% for u in users %}<tr><td>{{ u.id }}</td><td>{{ u.name }}</td><td>{{ u.email }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section>
+    <h2>Products</h2>
+    <form action="/products" method="post" id="product-form">
+      <label>Name <input name="name" id="product-name" required></label>
+      <label>Price (Rs) <input name="price" id="product-price" type="number" min="1" step="0.01" required></label>
+      <label>Stock <input name="stock" id="product-stock" type="number" min="0" required></label>
+      <button id="add-product">Add product</button>
+    </form>
+    <table id="products-table"><tr><th>Name</th><th>Price</th><th>Stock</th></tr>
+      {% for p in products %}<tr><td>{{ p.name }}</td><td>{{ p.price }}</td><td>{{ p.stock }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section>
+    <h2>Orders</h2>
+    <form action="/orders" method="post" id="order-form">
+      <label>User <select name="user_id" id="order-user" required>
+        {% for u in users %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+      <label>Product <select name="product_id" id="order-product" required>
+        {% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <label>Quantity <input name="quantity" id="order-quantity" type="number" min="1" value="1" required></label>
+      <button id="add-order">Place order</button>
+    </form>
+    <table id="orders-table"><tr><th>User</th><th>Product</th><th>Qty</th><th>Total</th></tr>
+      {% for o in orders %}<tr><td>{{ o.user_name }}</td><td>{{ o.product_name }}</td><td>{{ o.quantity }}</td><td>{{ o.total }}</td></tr>{% endfor %}
+    </table>
+  </section>
+</main>
+</body>
+</html>
