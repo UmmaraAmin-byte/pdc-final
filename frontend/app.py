@@ -9,6 +9,7 @@ USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://localhost:5001")
 PRODUCT_SERVICE_URL = os.getenv("PRODUCT_SERVICE_URL", "http://localhost:5002")
 ORDER_SERVICE_URL = os.getenv("ORDER_SERVICE_URL", "http://localhost:5003")
 APP_VERSION = os.getenv("APP_VERSION", "1.0")
+POD_NAME = os.getenv("HOSTNAME", "local")  # Kubernetes sets this to the pod name
 TIMEOUT = 15
 
 app = Flask(__name__)
@@ -39,7 +40,7 @@ def send(url, data, success):
 
 @app.get("/health")
 def health():
-    return jsonify(status="ok", service="frontend", version=APP_VERSION)
+    return jsonify(status="ok", service="frontend", version=APP_VERSION, pod=POD_NAME)
 
 
 @app.get("/")
@@ -52,6 +53,7 @@ def home():
         message=request.args.get("message"),
         error=request.args.get("error"),
         version=APP_VERSION,
+        pod=POD_NAME,
     )
 
 

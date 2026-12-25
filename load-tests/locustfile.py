@@ -12,7 +12,8 @@ class Customer(HttpUser):
 
     @task
     def browse_shop(self):
-        self.client.get("/")
+        # A new connection each time, so new pods get a fair share of the traffic
+        self.client.get("/", headers={"Connection": "close"})
 
 
 class StepLoad(LoadTestShape):
