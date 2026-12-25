@@ -200,6 +200,29 @@ pipeline {
                 }
             }
         }
+
+        // Uses the existing Prometheus and Grafana, or installs them if they are missing.
+        stage('Monitoring Setup') {
+            steps {
+                sh '''
+                    set -e
+                    if ! helm status prometheus -n monitoring >/dev/null 2>&1; then
+                        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+                        helm repo update prometheus-community
+                        helm install prometheus prometheus-community/kube-prometheus-stack \
+                            --version 96.9.1 -n monitoring --create-namespace \
+                            -f monitoring/values.yaml --wait --timeout 10m
+                    fi
+                    kubectl apply -f monitoring/service-monitor.yaml -f monitoring/access.yaml
+                    kubectl -n monitoring create configmap pdc-shop-dashboard \
+                        --from-file=pdc-shop.json=monitoring/dashboard.json --dry-run=client -o yaml \
+                        | kubectl label --local -f - grafana_dashboard=1 -o yaml \
+                        | kubectl apply -f -
+                    kubectl -n monitoring rollout status deployment/prometheus-grafana --timeout=300s
+                    python3 monitoring/check_targets.py
+                '''
+            }
+        }
     }
 
     post {

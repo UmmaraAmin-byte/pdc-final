@@ -1,0 +1,12 @@
+# Settings for the kube-prometheus-stack Helm chart, sized for a small Minikube server.
+# The chart also adds Prometheus to Grafana as its default data source.
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    scrapeInterval: 30s
+    resources:
+      requests: { cpu: 50m, memory: 300Mi }
+      limits: { memory: 900Mi }
+grafana:
+  resources:
+    requests: { cpu: 30m, memory: 128Mi }

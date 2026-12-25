@@ -50,7 +50,7 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: { name: order-service, namespace: pdc-shop }
+metadata: { name: order-service, namespace: pdc-shop, labels: { app: order-service, monitored: "true" } }
 spec:
   selector: { app: order-service }
-  ports: [{ port: 5003 }]
+  ports: [{ name: http, port: 5003 }]

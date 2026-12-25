@@ -50,8 +50,8 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: { name: frontend, namespace: pdc-shop }
+metadata: { name: frontend, namespace: pdc-shop, labels: { app: frontend, monitored: "true" } }
 spec:
   type: NodePort
   selector: { app: frontend }
-  ports: [{ port: 5000, nodePort: 30080 }]
+  ports: [{ name: http, port: 5000, nodePort: 30080 }]

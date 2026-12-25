@@ -1,0 +1,14 @@
+# Tells Prometheus to collect /metrics from every shop service every 15 seconds.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pdc-shop
+  namespace: monitoring
+  labels: { release: prometheus }
+spec:
+  namespaceSelector: { matchNames: [pdc-shop] }
+  selector: { matchLabels: { monitored: "true" } }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
